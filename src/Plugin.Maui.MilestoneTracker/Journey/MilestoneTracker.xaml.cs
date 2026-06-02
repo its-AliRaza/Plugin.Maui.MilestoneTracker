@@ -16,11 +16,15 @@ public partial class MilestoneTracker : AbsoluteLayout
     private readonly List<(float x, float y)> _pathPoints = new();
     private readonly Stopwatch _pathAnimationTimer = new();
     private readonly Dictionary<Milestone, Image> _milestoneImageMap = new();
+    private readonly Dictionary<Milestone, Border> _milestoneLabelMap = new();
     private float _animationProgress = 0f;
     private bool _isAnimationComplete = false;
+    private Milestone? _activeMilestone;
 
     private SKPath _cachedPath;
     private float _lastAnimationProgress = -1;
+    private Border _progressIndicator;
+    private (int width, int height) _iosCanvasSize;
 
     #endregion
 
@@ -132,6 +136,95 @@ public partial class MilestoneTracker : AbsoluteLayout
         set => SetValue(IndicatorImageProperty, value);
     }
 
+    /// <summary>
+    /// Size (width and height) of the progress indicator image in device-independent pixels.
+    /// </summary>
+    public static readonly BindableProperty IndicatorImageSizeProperty = BindableProperty.Create(
+        propertyName: nameof(IndicatorImageSize),
+        returnType: typeof(double),
+        declaringType: typeof(MilestoneTracker),
+        defaultValue: 28.0);
+
+    public double IndicatorImageSize
+    {
+        get => (double)GetValue(IndicatorImageSizeProperty);
+        set => SetValue(IndicatorImageSizeProperty, value);
+    }
+
+    /// <summary>
+    /// When false, the milestone label bubble shows only the name and hides the description line.
+    /// </summary>
+    public static readonly BindableProperty ShowMilestoneDescriptionProperty = BindableProperty.Create(
+        nameof(ShowMilestoneDescription),
+        typeof(bool),
+        typeof(MilestoneTracker),
+        defaultValue: true);
+
+    public bool ShowMilestoneDescription
+    {
+        get => (bool)GetValue(ShowMilestoneDescriptionProperty);
+        set => SetValue(ShowMilestoneDescriptionProperty, value);
+    }
+
+    /// <summary>
+    /// Gradient start color for the milestone label bubble background.
+    /// </summary>
+    public static readonly BindableProperty MilestoneLabelStartColorProperty = BindableProperty.Create(
+        nameof(MilestoneLabelStartColor),
+        typeof(Color),
+        typeof(MilestoneTracker),
+        defaultValue: Color.FromArgb("#D91A2980"));
+
+    public Color MilestoneLabelStartColor
+    {
+        get => (Color)GetValue(MilestoneLabelStartColorProperty);
+        set => SetValue(MilestoneLabelStartColorProperty, value);
+    }
+
+    /// <summary>
+    /// Gradient end color for the milestone label bubble background.
+    /// </summary>
+    public static readonly BindableProperty MilestoneLabelEndColorProperty = BindableProperty.Create(
+        nameof(MilestoneLabelEndColor),
+        typeof(Color),
+        typeof(MilestoneTracker),
+        defaultValue: Color.FromArgb("#D926D0CE"));
+
+    public Color MilestoneLabelEndColor
+    {
+        get => (Color)GetValue(MilestoneLabelEndColorProperty);
+        set => SetValue(MilestoneLabelEndColorProperty, value);
+    }
+
+    /// <summary>
+    /// Color of the milestone name text inside the label bubble.
+    /// </summary>
+    public static readonly BindableProperty MilestoneLabelTextColorProperty = BindableProperty.Create(
+        nameof(MilestoneLabelTextColor),
+        typeof(Color),
+        typeof(MilestoneTracker),
+        defaultValue: Colors.White);
+
+    public Color MilestoneLabelTextColor
+    {
+        get => (Color)GetValue(MilestoneLabelTextColorProperty);
+        set => SetValue(MilestoneLabelTextColorProperty, value);
+    }
+
+    /// <summary>
+    /// Color of the description text inside the milestone label bubble.
+    /// </summary>
+    public static readonly BindableProperty MilestoneLabelDescriptionColorProperty = BindableProperty.Create(
+        nameof(MilestoneLabelDescriptionColor),
+        typeof(Color),
+        typeof(MilestoneTracker),
+        defaultValue: Color.FromArgb("#CCE8FF"));
+
+    public Color MilestoneLabelDescriptionColor
+    {
+        get => (Color)GetValue(MilestoneLabelDescriptionColorProperty);
+        set => SetValue(MilestoneLabelDescriptionColorProperty, value);
+    }
 
     #endregion
 
@@ -301,10 +394,26 @@ public partial class MilestoneTracker : AbsoluteLayout
 
     private void DrawPathOnIOS(SKCanvas canvas, int width, int height)
     {
+        if (_cachedPath != null && _iosCanvasSize == (width, height))
+        {
+            using var fastPaint = new SKPaint
+            {
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = 6,
+                Color = PathColor.ToSKColor(),
+                IsAntialias = true,
+                StrokeCap = SKStrokeCap.Round
+            };
+            canvas.DrawPath(_cachedPath, fastPaint);
+            if (_milestoneImageMap.Count == 0)
+                MainThread.BeginInvokeOnMainThread(() => _ = PlaceMilestoneImages(width, height));
+            return;
+        }
 
         _cachedPath?.Dispose();
         _cachedPath = new SKPath();
         _pathPoints.Clear();
+        _iosCanvasSize = (width, height);
 
         using var pathPaint = new SKPaint
         {
@@ -314,7 +423,6 @@ public partial class MilestoneTracker : AbsoluteLayout
             IsAntialias = true,
             StrokeCap = SKStrokeCap.Round
         };
-
 
         switch (PathType)
         {
@@ -418,7 +526,7 @@ public partial class MilestoneTracker : AbsoluteLayout
             _pathAnimationTimer.Reset();
 
             if (_milestoneImageMap.Count == 0)
-                PlaceMilestoneImages(width, height);
+                MainThread.BeginInvokeOnMainThread(() => _ = PlaceMilestoneImages(width, height));
         }
     }
 
@@ -428,54 +536,51 @@ public partial class MilestoneTracker : AbsoluteLayout
         {
             UnsubscribeAllMilestoneEvents();
 
-            if (canvasWidth <= 0 || canvasHeight <= 0)
-            {
-                System.Diagnostics.Debug.WriteLine("Invalid canvas dimensions");
-                return;
-            }
+            if (canvasWidth <= 0 || canvasHeight <= 0) return;
+            if (Milestones == null || Milestones.Count == 0) return;
 
-            if (Milestones?.Count == 0)
-            {
-                System.Diagnostics.Debug.WriteLine("No milestones to place");
-                return;
-            }
-
-            float dipPadding = 25f;
             float density = (float)DeviceDisplay.MainDisplayInfo.Density;
-            if (density <= 0)
-            {
-                System.Diagnostics.Debug.WriteLine("Invalid display density");
-                density = 1f; // Fallback to 1:1 ratio
-            }
+            if (density <= 0) density = 1f;
 
-            float pixelPadding = dipPadding * density;
+            float pixelPadding = 25f * density;
             float drawableWidth = Math.Max(0, canvasWidth - 2 * pixelPadding);
-
-            var animationTasks = new List<Task>();
             int lastCompletedIndex = GetLastCompletedMilestoneIndex();
+            int count = Milestones.Count;
 
-            // Place all milestone images with error handling
-            for (int i = 0; i < Milestones.Count; i++)
+            // Phase 1: place all images in a tight synchronous loop — no delays
+            for (int i = 0; i < count; i++)
             {
                 try
                 {
-                    await PlaceSingleMilestone(i, lastCompletedIndex, pixelPadding, drawableWidth, density, canvasWidth, canvasHeight, animationTasks);
+                    PlaceMilestoneImage(i, lastCompletedIndex, pixelPadding, drawableWidth, density, canvasWidth, canvasHeight);
                 }
                 catch (Exception ex)
                 {
                     System.Diagnostics.Debug.WriteLine($"Error placing milestone {i}: {ex.Message}");
-                    continue; // Skip problematic milestone but continue with others
                 }
             }
 
-            try
+            // Phase 2: give the layout engine time to attach handlers, then stagger icons in.
+            // Stagger is spread evenly across 200ms so the cascade looks uniform whether
+            // there are 5 milestones or 100 — total cascade is always ~200ms.
+            await Task.Delay(80);
+
+            var images = _milestoneImageMap.Values.ToList();
+            int imageCount = images.Count;
+            double msPerItem = imageCount > 1 ? Math.Min(40.0, 200.0 / imageCount) : 0;
+
+            var animTasks = new List<Task>(imageCount + 2);
+            for (int i = 0; i < imageCount; i++)
+                animTasks.Add(AnimateIn(images[i], (int)(msPerItem * i)));
+
+            if (_progressIndicator != null)
             {
-                await Task.WhenAll(animationTasks);
+                animTasks.Add(AnimateIn(_progressIndicator, 0));
+                StartProgressIndicatorAnimation(_progressIndicator);
             }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Error during milestone animations: {ex.Message}");
-            }
+
+            try { await Task.WhenAll(animTasks); }
+            catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"Animation error: {ex.Message}"); }
         }
         catch (Exception ex)
         {
@@ -495,22 +600,17 @@ public partial class MilestoneTracker : AbsoluteLayout
         return -1;
     }
 
-    private async Task PlaceSingleMilestone(
+    private void PlaceMilestoneImage(
         int index,
         int lastCompletedIndex,
         float pixelPadding,
         float drawableWidth,
         float density,
         int canvasWidth,
-        int canvasHeight,
-        List<Task> animationTasks)
+        int canvasHeight)
     {
         var milestone = Milestones[index];
-        if (milestone == null)
-        {
-            System.Diagnostics.Debug.WriteLine($"Null milestone at index {index}");
-            return;
-        }
+        if (milestone == null) return;
 
         float progress = Milestones.Count > 1 ? (float)index / (Milestones.Count - 1) : 0.5f;
         float x = pixelPadding + drawableWidth * progress;
@@ -520,58 +620,41 @@ public partial class MilestoneTracker : AbsoluteLayout
         double dipY = closest.y / density;
 
         var image = CreateMilestoneImage(milestone);
-        if (image == null)
-        {
-            System.Diagnostics.Debug.WriteLine($"Failed to create image for milestone {index}");
-            return;
-        }
 
         try
         {
-            // Place milestone image
             AbsoluteLayout.SetLayoutBounds(image, new Rect(dipX - 16, dipY - 16, 32, 32));
             AbsoluteLayout.SetLayoutFlags(image, AbsoluteLayoutFlags.None);
             RootLayout.Children.Add(image);
 
+            var tap = new TapGestureRecognizer();
+            tap.Tapped += (_, _) => OnMilestoneTapped(milestone);
+            image.GestureRecognizers.Add(tap);
+
             _milestoneImageMap[milestone] = image;
             milestone.PropertyChanged += OnMilestoneChanged;
 
-            // Add animations to task list
-            await Task.Delay(100);
-            animationTasks.Add(image.FadeTo(1, 300, Easing.CubicIn));
-            animationTasks.Add(image.ScaleTo(1, 300, Easing.BounceOut));
-
-            // Handle progress indicator if needed
             if (index == lastCompletedIndex && index < Milestones.Count - 1 && !string.IsNullOrEmpty(IndicatorImage))
-            {
-                await PlaceProgressIndicator(index, pixelPadding, drawableWidth, density, progress, canvasWidth, canvasHeight, animationTasks);
-            }
+                PlaceProgressIndicator(index, pixelPadding, drawableWidth, density, progress, canvasWidth, canvasHeight);
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Error setting up milestone {index}: {ex.Message}");
-            // Cleanup if partial setup occurred
-            if (image != null && RootLayout.Children.Contains(image))
-            {
+            if (RootLayout.Children.Contains(image))
                 RootLayout.Children.Remove(image);
-            }
-            if (_milestoneImageMap.ContainsKey(milestone))
-            {
-                _milestoneImageMap.Remove(milestone);
-            }
+            _milestoneImageMap.Remove(milestone);
             milestone.PropertyChanged -= OnMilestoneChanged;
         }
     }
 
-    private async Task PlaceProgressIndicator(
-    int currentIndex,
-    float pixelPadding,
-    float drawableWidth,
-    float density,
-    float progress,
-    int canvasWidth,
-    int canvasHeight,
-    List<Task> animationTasks)
+    private void PlaceProgressIndicator(
+        int currentIndex,
+        float pixelPadding,
+        float drawableWidth,
+        float density,
+        float progress,
+        int canvasWidth,
+        int canvasHeight)
     {
         try
         {
@@ -579,57 +662,46 @@ public partial class MilestoneTracker : AbsoluteLayout
             float progressX = pixelPadding + drawableWidth * ((progress + nextProgress) / 2);
             var progressPoint = GetClosestPathPoint(progressX, canvasWidth, canvasHeight);
 
-            //var progressIndicator = new Image
-            //{
-            //    Source = IndicatorImage,
-            //    WidthRequest = 37,
-            //    HeightRequest = 37,
-            //    VerticalOptions = LayoutOptions.Center,
-            //    HorizontalOptions = LayoutOptions.Center,
-            //    Opacity = 0,
-            //    Scale = 0.5
-            //};
+            double indicatorSize = IndicatorImageSize;
+            double indicatorHalf = indicatorSize / 2;
 
             var progressIndicator = new Border
             {
-                StrokeShape = new RoundRectangle { CornerRadius = 14 },
+                StrokeShape = new Ellipse(),
                 Stroke = Colors.Transparent,
                 Background = new SolidColorBrush(Colors.White),
-                WidthRequest = 28,
-                HeightRequest = 28,
+                WidthRequest = indicatorSize,
+                HeightRequest = indicatorSize,
                 Padding = 0,
                 Content = new Microsoft.Maui.Controls.Image
                 {
                     Source = IndicatorImage,
-                    Aspect = Aspect.AspectFill
+                    Aspect = Aspect.AspectFill,
+                    WidthRequest = indicatorSize,
+                    HeightRequest = indicatorSize
                 },
-                Clip = new EllipseGeometry { Center = new Point(14, 14), RadiusX = 14, RadiusY = 14 },
-                Shadow = new Shadow
-                {
-                    Brush = Brush.Black,
-                    Offset = new Point(2, 6),
-                    Radius = 8,
-                    Opacity = 0.35f
-                }
+                Opacity = 0,
+                Scale = 0.5
             };
 
-
-
-
             AbsoluteLayout.SetLayoutBounds(progressIndicator,
-                new Rect(progressPoint.x / density - 18.5, progressPoint.y / density - 18.5, 37, 37));
+                new Rect(progressPoint.x / density - indicatorHalf, progressPoint.y / density - indicatorHalf, indicatorSize, indicatorSize));
             AbsoluteLayout.SetLayoutFlags(progressIndicator, AbsoluteLayoutFlags.None);
+            _progressIndicator = progressIndicator;
             RootLayout.Children.Add(progressIndicator);
-
-            animationTasks.Add(progressIndicator.FadeTo(1, 300, Easing.CubicIn));
-            animationTasks.Add(progressIndicator.ScaleTo(1, 300, Easing.BounceOut));
-
-            StartProgressIndicatorAnimation(progressIndicator);
         }
         catch (Exception ex)
         {
             System.Diagnostics.Debug.WriteLine($"Error placing progress indicator: {ex.Message}");
         }
+    }
+
+    private static async Task AnimateIn(VisualElement element, int staggerMs)
+    {
+        if (staggerMs > 0) await Task.Delay(staggerMs);
+        await Task.WhenAll(
+            element.FadeToAsync(1, 450, Easing.CubicOut),
+            element.ScaleToAsync(1, 450, Easing.BounceOut));
     }
 
     private void StartProgressIndicatorAnimation(Border progressIndicator)
@@ -669,38 +741,159 @@ public partial class MilestoneTracker : AbsoluteLayout
 
     private (float x, float y) GetClosestPathPoint(float targetX, int canvasWidth, int canvasHeight)
     {
-        try
+        if (_pathPoints.Count == 0)
+            return (Math.Clamp(targetX, 0, canvasWidth), canvasHeight / 2f);
+
+        // All path types emit points with monotonically increasing x — binary search is valid.
+        int lo = 0, hi = _pathPoints.Count - 1;
+        while (lo < hi)
         {
-            if (_pathPoints.Count == 0)
+            int mid = (lo + hi) / 2;
+            if (_pathPoints[mid].x < targetX) lo = mid + 1;
+            else hi = mid;
+        }
+
+        var best = _pathPoints[lo];
+        if (lo > 0 && Math.Abs(_pathPoints[lo - 1].x - targetX) < Math.Abs(best.x - targetX))
+            best = _pathPoints[lo - 1];
+
+        return (Math.Clamp(best.x, 0, canvasWidth), Math.Clamp(best.y, 0, canvasHeight));
+    }
+
+    private void OnMilestoneTapped(Milestone milestone)
+    {
+        MainThread.BeginInvokeOnMainThread(async () =>
+        {
+            if (_activeMilestone == milestone)
             {
-                System.Diagnostics.Debug.WriteLine("Warning: No path points available for milestone placement");
-                return (targetX, canvasHeight / 2f); // Fallback to horizontal center
+                await HideMilestoneLabel(milestone);
+                _activeMilestone = null;
+                return;
             }
 
-            (float x, float y) closest = _pathPoints[0];
-            float minDist = Math.Abs(closest.x - targetX);
-
-            foreach (var point in _pathPoints)
+            if (_activeMilestone != null)
             {
-                float dist = Math.Abs(point.x - targetX);
-                if (dist < minDist)
+                await HideMilestoneLabel(_activeMilestone);
+                _activeMilestone = null;
+            }
+
+            _activeMilestone = milestone;
+            await ShowMilestoneLabel(milestone);
+        });
+    }
+
+    private async Task ShowMilestoneLabel(Milestone milestone)
+    {
+        if (!_milestoneLabelMap.TryGetValue(milestone, out var bubble))
+        {
+            if (!_milestoneImageMap.TryGetValue(milestone, out var image)) return;
+
+            bool showDesc = ShowMilestoneDescription && !string.IsNullOrWhiteSpace(milestone.Description);
+            const double labelW = 160;
+            // title (~17dp) + optional desc (~14dp) + spacing (3dp) + padding (14dp)
+            double labelH = showDesc ? 50 : 38;
+
+            var imgBounds = AbsoluteLayout.GetLayoutBounds(image);
+            double cx = imgBounds.X + imgBounds.Width / 2;
+            double labelX = cx - labelW / 2;
+            double labelY = imgBounds.Y - labelH - 10;
+
+            // Flip below the icon if too close to the top
+            if (labelY < 4) labelY = imgBounds.Y + imgBounds.Height + 10;
+
+            labelX = Math.Max(4, Math.Min(labelX, Width - labelW - 4));
+
+            bubble = CreateMilestoneLabelBubble(milestone, showDesc);
+            AbsoluteLayout.SetLayoutBounds(bubble, new Rect(labelX, labelY, labelW, labelH));
+            AbsoluteLayout.SetLayoutFlags(bubble, AbsoluteLayoutFlags.None);
+            RootLayout.Children.Add(bubble);
+            _milestoneLabelMap[milestone] = bubble;
+        }
+        else
+        {
+            bubble.IsVisible = true;
+        }
+
+        bubble.Opacity = 0;
+        bubble.Scale = 0.82;
+        await Task.WhenAll(
+            bubble.FadeToAsync(1, 220, Easing.CubicOut),
+            bubble.ScaleToAsync(1, 220, Easing.SpringOut));
+    }
+
+    private async Task HideMilestoneLabel(Milestone milestone)
+    {
+        if (!_milestoneLabelMap.TryGetValue(milestone, out var bubble)) return;
+        await Task.WhenAll(
+            bubble.FadeToAsync(0, 180, Easing.CubicIn),
+            bubble.ScaleToAsync(0.82, 180, Easing.CubicIn));
+        bubble.IsVisible = false;
+    }
+
+    private Border CreateMilestoneLabelBubble(Milestone milestone, bool showDescription)
+    {
+        var stack = new VerticalStackLayout
+        {
+            Spacing = 3,
+            VerticalOptions = LayoutOptions.Center,
+            HorizontalOptions = LayoutOptions.Fill,
+            Children =
+            {
+                new Label
                 {
-                    minDist = dist;
-                    closest = point;
+                    Text = milestone.Name,
+                    FontSize = 12,
+                    FontAttributes = FontAttributes.Bold,
+                    TextColor = MilestoneLabelTextColor,
+                    HorizontalOptions = LayoutOptions.Fill,
+                    HorizontalTextAlignment = TextAlignment.Center,
+                    VerticalTextAlignment = TextAlignment.Center,
+                    LineBreakMode = LineBreakMode.TailTruncation,
+                    MaxLines = 1
                 }
             }
+        };
 
-            // Ensure point is within canvas bounds with safety margins
-            closest.x = Math.Max(0, Math.Min(closest.x, canvasWidth));
-            closest.y = Math.Max(0, Math.Min(closest.y, canvasHeight));
-
-            return closest;
-        }
-        catch (Exception ex)
+        if (showDescription)
         {
-            System.Diagnostics.Debug.WriteLine($"Error in GetClosestPathPoint: {ex.Message}");
-            return (Math.Max(0, Math.Min(targetX, canvasWidth)), canvasHeight / 2f);
+            stack.Children.Add(new Label
+            {
+                Text = milestone.Description,
+                FontSize = 10,
+                TextColor = MilestoneLabelDescriptionColor,
+                HorizontalOptions = LayoutOptions.Fill,
+                HorizontalTextAlignment = TextAlignment.Center,
+                VerticalTextAlignment = TextAlignment.Center,
+                LineBreakMode = LineBreakMode.TailTruncation,
+                MaxLines = 1
+            });
         }
+
+        return new Border
+        {
+            StrokeShape = new RoundRectangle { CornerRadius = 18 },
+            Background = new LinearGradientBrush
+            {
+                StartPoint = new Point(0, 0),
+                EndPoint = new Point(1, 1),
+                GradientStops =
+                [
+                    new GradientStop { Color = MilestoneLabelStartColor, Offset = 0 },
+                    new GradientStop { Color = MilestoneLabelEndColor,   Offset = 1 }
+                ]
+            },
+            Stroke = Color.FromArgb("#55FFFFFF"),
+            StrokeThickness = 1,
+            Padding = new Thickness(12, 7),
+            Shadow = new Shadow
+            {
+                Brush = new SolidColorBrush(Color.FromArgb("#50000000")),
+                Offset = new Point(0, 4),
+                Radius = 10,
+                Opacity = 0.6f
+            },
+            Content = stack
+        };
     }
 
     private void UnsubscribeAllMilestoneEvents()
@@ -708,10 +901,27 @@ public partial class MilestoneTracker : AbsoluteLayout
         foreach (var kv in _milestoneImageMap)
         {
             kv.Key.PropertyChanged -= OnMilestoneChanged;
-            RootLayout.Children.Remove(kv.Value); // Clean up UI too
+            // Guard against double-remove; MAUI disconnects the handler automatically on Remove().
+            if (RootLayout.Children.Contains(kv.Value))
+                RootLayout.Children.Remove(kv.Value);
         }
 
         _milestoneImageMap.Clear();
+
+        foreach (var label in _milestoneLabelMap.Values)
+        {
+            if (RootLayout.Children.Contains(label))
+                RootLayout.Children.Remove(label);
+        }
+        _milestoneLabelMap.Clear();
+        _activeMilestone = null;
+
+        if (_progressIndicator != null)
+        {
+            if (RootLayout.Children.Contains(_progressIndicator))
+                RootLayout.Children.Remove(_progressIndicator);
+            _progressIndicator = null;
+        }
     }
 
     private void OnMilestoneChanged(object sender, PropertyChangedEventArgs e)
@@ -765,22 +975,11 @@ public partial class MilestoneTracker : AbsoluteLayout
         // Clear path points
         _pathPoints.Clear();
 
-        // Clean up images
-        foreach (var image in _milestoneImageMap.Values)
-        {
-            image.Handler?.DisconnectHandler();
-        }
-
+        // Remove views from the visual tree first — MAUI disconnects platform handlers
+        // automatically on Remove(). Calling DisconnectHandler() before Remove() causes
+        // ToPlatform() to throw inside LayoutHandler.Remove().
         UnsubscribeAllMilestoneEvents();
 
-        // Remove all images from the layout
-        for (int i = RootLayout.Children.Count - 1; i >= 0; i--)
-        {
-            if (RootLayout.Children[i] is Image)
-                RootLayout.Children.RemoveAt(i);
-        }
-
-        _milestoneImageMap.Clear();
         _isAnimationComplete = false;
         _animationProgress = 0;
         _lastAnimationProgress = -1;

@@ -1,46 +1,272 @@
-﻿<?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"  
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"  
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:Plugin.Maui.MilestoneTracker.Journey;assembly=Plugin.Maui.MilestoneTracker"
              x:Class="Plugin.Maui.MilestoneTracker.Sample.MainPage"
-             BackgroundColor="White"
-             Title="Plugin.Maui.MilestoneTracker">
+             Title="MilestoneTracker"
+             Shell.NavBarIsVisible="False">
+
     <ScrollView>
-        <VerticalStackLayout Padding="10" Spacing="10">
-            <Border
-Grid.Row="0"
-StrokeThickness="1"
-Stroke="#3A512BD4"
-Padding="10"
-StrokeShape="RoundRectangle 7,7,7,7"   
-VerticalOptions="Center">
+        <VerticalStackLayout Spacing="0">
+
+            <!-- ── Hero Header ── -->
+            <Border StrokeThickness="0" HeightRequest="160">
                 <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="#1A512BD4" Offset="0.0" />
-                        <!-- 0.1 opacity -->
-                        <GradientStop Color="#fbfcfc" Offset="1.0" />
-                        <!-- 0.1 opacity -->
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                        <GradientStop Color="#512BD4" Offset="0.0"/>
+                        <GradientStop Color="#26D0CE" Offset="1.0"/>
                     </LinearGradientBrush>
                 </Border.Background>
-
-                <Grid RowDefinitions="Auto,200" ColumnDefinitions="Auto,*">
-                    <Label Grid.Row="0" Grid.Column="0" Text="Wave" FontAttributes="Bold" FontSize="Large" Margin="10,10,10,0"/>
-                    <Border  Grid.Row="0" Grid.Column="1" StrokeShape="RoundRectangle 25,25,25,25" StrokeThickness="1" Stroke="White" BackgroundColor="{StaticResource Primary}"
-            Padding="10,5" Margin="10,10,10,0" HorizontalOptions="End" VerticalOptions="Center">
-                        <Label Text="20% Complete" Style="{StaticResource MicroSemibold}" TextColor="White"/>
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="0,0,28,28"/>
+                </Border.StrokeShape>
+                <VerticalStackLayout VerticalOptions="Center" Padding="24,0" Spacing="6">
+                    <Label Text="Milestone Tracker"
+                           FontSize="28"
+                           FontAttributes="Bold"
+                           TextColor="White"/>
+                    <Label Text="Visual journey tracking for .NET MAUI"
+                           FontSize="13"
+                           TextColor="#CCF0FF"/>
+                    <Border StrokeThickness="1"
+                            Stroke="#55FFFFFF"
+                            Padding="10,4"
+                            Margin="0,4,0,0"
+                            HorizontalOptions="Start">
+                        <Border.Background>
+                            <SolidColorBrush Color="#33FFFFFF"/>
+                        </Border.Background>
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="20"/>
+                        </Border.StrokeShape>
+                        <Label Text="Tap any milestone icon to reveal its details"
+                               FontSize="11"
+                               TextColor="White"/>
                     </Border>
-
-                    <controls:MilestoneTracker  
-                    Grid.Row="1"
-                    Grid.Column="0"
-                    Grid.ColumnSpan="2"
-                    IndicatorImage="anyimg"
-                    AnimationSpeed="Normal"
-                    PathColor="{StaticResource Primary}"
-                    PathType="DiagonalWave"
-                    x:Name="MilestoneTracker"/>
-                </Grid>
+                </VerticalStackLayout>
             </Border>
+
+            <!-- ── Cards ── -->
+            <VerticalStackLayout Padding="16,20,16,24" Spacing="18">
+
+                <!-- Wave Card -->
+                <Border StrokeThickness="1" Stroke="#22512BD4" Padding="0">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#0D512BD4" Offset="0.0"/>
+                            <GradientStop Color="#05FFFFFF" Offset="1.0"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="14"/>
+                    </Border.StrokeShape>
+                    <VerticalStackLayout>
+                        <Grid ColumnDefinitions="*,Auto" Padding="14,12,14,4">
+                            <VerticalStackLayout Grid.Column="0" Spacing="1">
+                                <Label Text="Wave Path"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="#512BD4"/>
+                                <Label Text="Learning Journey"
+                                       FontSize="11"
+                                       TextColor="#888"/>
+                            </VerticalStackLayout>
+                            <Border Grid.Column="1"
+                                    StrokeShape="RoundRectangle 20"
+                                    StrokeThickness="0"
+                                    BackgroundColor="#512BD4"
+                                    Padding="10,4"
+                                    VerticalOptions="Center">
+                                <Label Text="40% Complete"
+                                       FontSize="11"
+                                       TextColor="White"
+                                       FontAttributes="Bold"/>
+                            </Border>
+                        </Grid>
+                        <controls:MilestoneTracker
+                            x:Name="WaveTracker"
+                            PathType="Wave"
+                            PathColor="#512BD4"
+                            AnimationSpeed="Normal"
+                            IndicatorImage="ms_complete"
+                            ShowMilestoneDescription="True"
+                            MilestoneLabelStartColor="#D9512BD4"
+                            MilestoneLabelEndColor="#D9007AFF"
+                            MilestoneLabelTextColor="White"
+                            MilestoneLabelDescriptionColor="#CCE0FF"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- ZigZag Card -->
+                <Border StrokeThickness="1" Stroke="#2200838F" Padding="0">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#0D00838F" Offset="0.0"/>
+                            <GradientStop Color="#05FFFFFF" Offset="1.0"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="14"/>
+                    </Border.StrokeShape>
+                    <VerticalStackLayout>
+                        <Grid ColumnDefinitions="*,Auto" Padding="14,12,14,4">
+                            <VerticalStackLayout Grid.Column="0" Spacing="1">
+                                <Label Text="ZigZag Path"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="#00838F"/>
+                                <Label Text="Fitness Challenge"
+                                       FontSize="11"
+                                       TextColor="#888"/>
+                            </VerticalStackLayout>
+                            <Border Grid.Column="1"
+                                    StrokeShape="RoundRectangle 20"
+                                    StrokeThickness="0"
+                                    BackgroundColor="#00838F"
+                                    Padding="10,4"
+                                    VerticalOptions="Center">
+                                <Label Text="60% Complete"
+                                       FontSize="11"
+                                       TextColor="White"
+                                       FontAttributes="Bold"/>
+                            </Border>
+                        </Grid>
+                        <controls:MilestoneTracker
+                            x:Name="ZigZagTracker"
+                            PathType="ZigZag"
+                            PathColor="#00838F"
+                            AnimationSpeed="Normal"
+                            IndicatorImage="ms_indicator"
+                            ShowMilestoneDescription="True"
+                            MilestoneLabelStartColor="#D900696E"
+                            MilestoneLabelEndColor="#D900BCD4"
+                            MilestoneLabelTextColor="White"
+                            MilestoneLabelDescriptionColor="#CCE0F8"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Horizontal Card -->
+                <Border StrokeThickness="1" Stroke="#22BF360C" Padding="0">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#0DBF360C" Offset="0.0"/>
+                            <GradientStop Color="#05FFFFFF" Offset="1.0"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="14"/>
+                    </Border.StrokeShape>
+                    <VerticalStackLayout>
+                        <Grid ColumnDefinitions="*,Auto" Padding="14,12,14,4">
+                            <VerticalStackLayout Grid.Column="0" Spacing="1">
+                                <Label Text="Horizontal Path"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="#BF360C"/>
+                                <Label Text="Reading Goals"
+                                       FontSize="11"
+                                       TextColor="#888"/>
+                            </VerticalStackLayout>
+                            <Border Grid.Column="1"
+                                    StrokeShape="RoundRectangle 20"
+                                    StrokeThickness="0"
+                                    BackgroundColor="#BF360C"
+                                    Padding="10,4"
+                                    VerticalOptions="Center">
+                                <Label Text="20% Complete"
+                                       FontSize="11"
+                                       TextColor="White"
+                                       FontAttributes="Bold"/>
+                            </Border>
+                        </Grid>
+                        <controls:MilestoneTracker
+                            x:Name="HorizontalTracker"
+                            PathType="Horizontal"
+                            PathColor="#BF360C"
+                            AnimationSpeed="Fast"
+                            IndicatorImage="ms_indicator"
+                            ShowMilestoneDescription="True"
+                            MilestoneLabelStartColor="#D9BF360C"
+                            MilestoneLabelEndColor="#D9FF6B35"
+                            MilestoneLabelTextColor="White"
+                            MilestoneLabelDescriptionColor="#FFFFD0"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- DiagonalWave Card -->
+                <Border StrokeThickness="1" Stroke="#22AD1457" Padding="0">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#0DAD1457" Offset="0.0"/>
+                            <GradientStop Color="#05FFFFFF" Offset="1.0"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="14"/>
+                    </Border.StrokeShape>
+                    <VerticalStackLayout>
+                        <Grid ColumnDefinitions="*,Auto" Padding="14,12,14,4">
+                            <VerticalStackLayout Grid.Column="0" Spacing="1">
+                                <Label Text="Diagonal Wave"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="#AD1457"/>
+                                <Label Text="Career Path"
+                                       FontSize="11"
+                                       TextColor="#888"/>
+                            </VerticalStackLayout>
+                            <Border Grid.Column="1"
+                                    StrokeShape="RoundRectangle 20"
+                                    StrokeThickness="0"
+                                    BackgroundColor="#AD1457"
+                                    Padding="10,4"
+                                    VerticalOptions="Center">
+                                <Label Text="80% Complete"
+                                       FontSize="11"
+                                       TextColor="White"
+                                       FontAttributes="Bold"/>
+                            </Border>
+                        </Grid>
+                        <controls:MilestoneTracker
+                            x:Name="DiagonalWaveTracker"
+                            PathType="DiagonalWave"
+                            PathColor="#AD1457"
+                            AnimationSpeed="Slow"
+                            IndicatorImage="ms_indicator"
+                            ShowMilestoneDescription="False"
+                            MilestoneLabelStartColor="#D9880E4F"
+                            MilestoneLabelEndColor="#D9F06292"
+                            MilestoneLabelTextColor="White"
+                            MilestoneLabelDescriptionColor="#FFD0E8"/>
+                    </VerticalStackLayout>
+                </Border>
+
+                <!-- Replay Button -->
+                <Button x:Name="ReplayButton"
+                        Text="Replay All Animations"
+                        Clicked="OnReplayClicked"
+                        CornerRadius="12"
+                        FontAttributes="Bold"
+                        BackgroundColor="#512BD4"
+                        TextColor="White"
+                        Margin="0,4,0,0"
+                        HeightRequest="50"/>
+
+                <!-- Footer tip -->
+                <Border StrokeThickness="1"
+                        Stroke="#22512BD4"
+                        Padding="14,10"
+                        BackgroundColor="#08512BD4">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="10"/>
+                    </Border.StrokeShape>
+                    <Label Text="Tap any milestone to toggle its label. Each tracker has custom bubble colors. The Career Path card hides descriptions via ShowMilestoneDescription=&quot;False&quot;."
+                           FontSize="12"
+                           TextColor="#666"
+                           HorizontalTextAlignment="Center"/>
+                </Border>
+
+            </VerticalStackLayout>
         </VerticalStackLayout>
     </ScrollView>
 
