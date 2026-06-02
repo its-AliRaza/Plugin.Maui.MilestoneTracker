@@ -20,7 +20,7 @@
 
 		<!-- Project Identity -->
 		<PackageId>Plugin.Maui.MilestoneTracker</PackageId>
-		<Version>1.0.5-beta</Version>
+		<Version>1.0.5</Version>
 		<Title>.NET MAUI MilestoneTracker Plugin</Title>
 
 		<!-- Author & Legal -->
