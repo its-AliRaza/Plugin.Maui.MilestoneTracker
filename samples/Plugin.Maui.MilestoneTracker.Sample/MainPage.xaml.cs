@@ -1,13 +1,10 @@
-﻿using Plugin.Maui.MilestoneTracker;
-using System.Collections.ObjectModel;
-using System.Threading.Tasks;
+﻿using System.Collections.ObjectModel;
 using static Plugin.Maui.MilestoneTracker.Journey.MilestoneTracker;
 
 namespace Plugin.Maui.MilestoneTracker.Sample;
 
 public partial class MainPage : ContentPage
 {
-    readonly IFeature feature;
     public ObservableCollection<Milestone> Milestones { get; } = new()
     {
         new Milestone
@@ -15,8 +12,8 @@ public partial class MainPage : ContentPage
             Name = "Sunrise Explorer",
             Description = "Begin your journey with the first light.",
             Id = 1,
-            ImageSource = "yourimg", // gray lock
-            CompletedImageSource = "yourimg", // green tick
+            ImageSource = "yourimg",
+            CompletedImageSource = "yourimg",
             IsCompleted = true
         },
         new Milestone
@@ -24,8 +21,8 @@ public partial class MainPage : ContentPage
             Name = "Mountain Climber",
             Description = "Reach the peak of your first challenge.",
             Id = 2,
-            ImageSource = "yourimg", // gray lock
-            CompletedImageSource = "yourimg", // green tick
+            ImageSource = "yourimg",
+            CompletedImageSource = "yourimg",
             IsCompleted = false
         },
         new Milestone
@@ -33,8 +30,8 @@ public partial class MainPage : ContentPage
             Name = "Forest Guardian",
             Description = "Navigate through the lush green woods.",
             Id = 3,
-            ImageSource = "yourimg", // gray lock
-            CompletedImageSource = "yourimg", // green tick
+            ImageSource = "yourimg",
+            CompletedImageSource = "yourimg",
             IsCompleted = false
         },
         new Milestone
@@ -42,8 +39,8 @@ public partial class MainPage : ContentPage
             Name = "Starlit Voyager",
             Description = "Travel under a sky full of stars.",
             Id = 4,
-            ImageSource = "yourimg", // gray lock
-            CompletedImageSource = "yourimg", // green tick
+            ImageSource = "yourimg",
+            CompletedImageSource = "yourimg",
             IsCompleted = false
         },
         new Milestone
@@ -51,27 +48,21 @@ public partial class MainPage : ContentPage
             Name = "Champion's Cup",
             Description = "Achieve the ultimate milestone.",
             Id = 5,
-            ImageSource = "yourimg", // gray cup
-            CompletedImageSource = "yourimg", // gold cup
+            ImageSource = "yourimg",
+            CompletedImageSource = "yourimg",
             IsCompleted = false
         }
     };
 
-    public MainPage(IFeature feature)
+    public MainPage()
     {
         InitializeComponent();
-        this.feature = feature;
-
     }
 
-    protected override async void OnAppearing()
+    protected override void OnAppearing()
     {
+        base.OnAppearing();
         MilestoneTracker.Milestones = Milestones;
         MilestoneTracker.StartAnimation = true;
-    }
-
-    private void Button_Clicked(object sender, EventArgs e)
-    {
-        Milestones[3].IsCompleted = true;
     }
 }

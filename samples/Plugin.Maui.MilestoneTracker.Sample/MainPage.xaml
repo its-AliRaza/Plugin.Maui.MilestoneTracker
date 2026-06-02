@@ -27,7 +27,7 @@ VerticalOptions="Center">
                     <Label Grid.Row="0" Grid.Column="0" Text="Wave" FontAttributes="Bold" FontSize="Large" Margin="10,10,10,0"/>
                     <Border  Grid.Row="0" Grid.Column="1" StrokeShape="RoundRectangle 25,25,25,25" StrokeThickness="1" Stroke="White" BackgroundColor="{StaticResource Primary}"
             Padding="10,5" Margin="10,10,10,0" HorizontalOptions="End" VerticalOptions="Center">
-                        <Label Text="20% Complete" Style="{StaticResource MicroSemibold}" TextColor="White"/>
+                        <Label Text="20% Complete" TextColor="White"/>
                     </Border>
 
                     <controls:MilestoneTracker  

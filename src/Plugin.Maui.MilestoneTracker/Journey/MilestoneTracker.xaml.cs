@@ -21,6 +21,8 @@ public partial class MilestoneTracker : AbsoluteLayout
 
     private SKPath _cachedPath;
     private float _lastAnimationProgress = -1;
+    private Border _progressIndicator;
+    private (int width, int height) _iosCanvasSize;
 
     #endregion
 
@@ -301,10 +303,26 @@ public partial class MilestoneTracker : AbsoluteLayout
 
     private void DrawPathOnIOS(SKCanvas canvas, int width, int height)
     {
+        if (_cachedPath != null && _iosCanvasSize == (width, height))
+        {
+            using var fastPaint = new SKPaint
+            {
+                Style = SKPaintStyle.Stroke,
+                StrokeWidth = 6,
+                Color = PathColor.ToSKColor(),
+                IsAntialias = true,
+                StrokeCap = SKStrokeCap.Round
+            };
+            canvas.DrawPath(_cachedPath, fastPaint);
+            if (_milestoneImageMap.Count == 0)
+                MainThread.BeginInvokeOnMainThread(() => _ = PlaceMilestoneImages(width, height));
+            return;
+        }
 
         _cachedPath?.Dispose();
         _cachedPath = new SKPath();
         _pathPoints.Clear();
+        _iosCanvasSize = (width, height);
 
         using var pathPaint = new SKPaint
         {
@@ -314,7 +332,6 @@ public partial class MilestoneTracker : AbsoluteLayout
             IsAntialias = true,
             StrokeCap = SKStrokeCap.Round
         };
-
 
         switch (PathType)
         {
@@ -418,7 +435,7 @@ public partial class MilestoneTracker : AbsoluteLayout
             _pathAnimationTimer.Reset();
 
             if (_milestoneImageMap.Count == 0)
-                PlaceMilestoneImages(width, height);
+                MainThread.BeginInvokeOnMainThread(() => _ = PlaceMilestoneImages(width, height));
         }
     }
 
@@ -603,14 +620,7 @@ public partial class MilestoneTracker : AbsoluteLayout
                     Source = IndicatorImage,
                     Aspect = Aspect.AspectFill
                 },
-                Clip = new EllipseGeometry { Center = new Point(14, 14), RadiusX = 14, RadiusY = 14 },
-                Shadow = new Shadow
-                {
-                    Brush = Brush.Black,
-                    Offset = new Point(2, 6),
-                    Radius = 8,
-                    Opacity = 0.35f
-                }
+                Clip = new EllipseGeometry { Center = new Point(14, 14), RadiusX = 14, RadiusY = 14 }
             };
 
 
@@ -619,6 +629,7 @@ public partial class MilestoneTracker : AbsoluteLayout
             AbsoluteLayout.SetLayoutBounds(progressIndicator,
                 new Rect(progressPoint.x / density - 18.5, progressPoint.y / density - 18.5, 37, 37));
             AbsoluteLayout.SetLayoutFlags(progressIndicator, AbsoluteLayoutFlags.None);
+            _progressIndicator = progressIndicator;
             RootLayout.Children.Add(progressIndicator);
 
             animationTasks.Add(progressIndicator.FadeTo(1, 300, Easing.CubicIn));
@@ -708,10 +719,16 @@ public partial class MilestoneTracker : AbsoluteLayout
         foreach (var kv in _milestoneImageMap)
         {
             kv.Key.PropertyChanged -= OnMilestoneChanged;
-            RootLayout.Children.Remove(kv.Value); // Clean up UI too
+            RootLayout.Children.Remove(kv.Value);
         }
 
         _milestoneImageMap.Clear();
+
+        if (_progressIndicator != null)
+        {
+            RootLayout.Children.Remove(_progressIndicator);
+            _progressIndicator = null;
+        }
     }
 
     private void OnMilestoneChanged(object sender, PropertyChangedEventArgs e)
@@ -765,22 +782,11 @@ public partial class MilestoneTracker : AbsoluteLayout
         // Clear path points
         _pathPoints.Clear();
 
-        // Clean up images
         foreach (var image in _milestoneImageMap.Values)
-        {
             image.Handler?.DisconnectHandler();
-        }
 
         UnsubscribeAllMilestoneEvents();
 
-        // Remove all images from the layout
-        for (int i = RootLayout.Children.Count - 1; i >= 0; i--)
-        {
-            if (RootLayout.Children[i] is Image)
-                RootLayout.Children.RemoveAt(i);
-        }
-
-        _milestoneImageMap.Clear();
         _isAnimationComplete = false;
         _animationProgress = 0;
         _lastAnimationProgress = -1;
